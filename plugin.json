@@ -1,0 +1,19 @@
+{
+  "name": { "zh": "计划模板", "en": "Plan Templates" },
+  "description": { "zh": "选个模板，自动排好工期、依赖和关键路径；也能从截止日倒排", "en": "Pick a template and have durations, dependencies and the critical path laid out — forwards or from a deadline" },
+  "author": { "name": "suibing06", "url": "https://github.com/suibing06" },
+  "version": "1.0.0",
+  "api": "1.0",
+  "categories": ["tool", "view"],
+  "icon": "icon.svg",
+  "screenshots": [
+    "screenshots/templates-light-zh.png",
+    "screenshots/deadline-light-zh.png",
+    "screenshots/editor-light-zh.png",
+    "screenshots/mine-light-zh.png",
+    "screenshots/graph-light-zh.png"
+  ],
+  "screens": ["phone", "computer"],
+  "permissions": ["read", "write"],
+  "pages": [{ "id": "templates", "title": { "zh": "计划模板", "en": "Templates" }, "icon": "icon.svg", "file": "index.html" }]
+}
