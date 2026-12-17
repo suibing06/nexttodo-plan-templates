@@ -2,23 +2,41 @@
 
 [简体中文](README.md)
 
-Apply a "tasks + durations + dependencies" template to a project of your own or your team's: it works out each task's start and due dates, the total duration and the critical path, forwards or from a deadline, lets you tick tasks on and off with a live recalculation, then tracks progress, overdue tasks and the next critical task on a board. You can also turn a folder into a template, or add a template from a folder's menu. 8 built-in templates; create, edit, copy and import your own.
+Apply a "tasks + durations + dependencies" template to a project of your own or your team's: it works out each task's start and due dates, the total duration and the critical path, forwards or from a deadline, then tracks progress, overdue tasks and the next critical task on a board. 8 built-in templates; you can also create, edit, copy and import your own, turn a folder into a template, or add a template from a folder's menu.
 
-![Template library and scheduling preview](screenshots/01-templates.jpg)
-![My templates and the template editor](screenshots/02-my-templates.jpg)
-![In-progress project board](screenshots/03-dashboard.jpg)
-![Scheduling backwards from a deadline](screenshots/04-backward.jpg)
-![The dependency graph of an applied plan](screenshots/05-deps.jpg)
+| Template library & scheduling preview | My templates & the editor |
+| :---: | :---: |
+| ![Template library and scheduling preview](screenshots/01-templates.jpg) | ![My templates and the template editor](screenshots/02-my-templates.jpg) |
+| **In-progress board** | **Scheduling backwards from a deadline** |
+| ![In-progress project board](screenshots/03-dashboard.jpg) | ![Scheduling backwards from a deadline](screenshots/04-backward.jpg) |
+| **Dependency graph of an applied plan** | All five are real NextTodo screens: 3 light, 2 dark |
+| ![The dependency graph of an applied plan](screenshots/05-deps.jpg) | |
 
 The screenshots show the Chinese interface; the plugin follows NextTodo's interface language.
 
-- **Templates** tab: 8 built-in templates (Graduation Thesis, Job Hunting, Moving House, Trip Planning, Postgraduate Exam Prep, Wedding Planning, Fitness & Fat Loss, Home Renovation) plus your own, filterable by Study / Work / Life / Project. The preview has forwards/from-deadline scheduling, a start date or target deadline, a summary bar (tasks · total days · start → end), the critical path, each task's dates and a "Critical" badge. Unticking a row recalculates at once.
+## Features
+
+- **Templates** tab: 8 built-in templates plus your own, filterable by Study / Work / Life / Project. The preview has forwards / from-deadline scheduling, a start date or target deadline, a summary bar (tasks · total days · start → end), the critical path, each task's dates and a "Critical" badge; unticking a row recalculates at once.
 - **Apply**: one commit creates the folder, all tasks (`start` + `due`) and the dependencies, undoable in one step. A duplicate root folder name gets a number ("Graduation Thesis 2", …); you can rename it or pick an existing folder instead. A read-only folder gets a friendly message and leaves nothing behind.
-- **In progress**: three metrics (In progress / Completed / Overdue tasks) and one card per project: source (`Template · Graduation Thesis` / `My template · …`), applied date and mode, a progress bar, `k / N done`, overdue (at most one overdue task with its due date), "Next critical: title + dates", `Open folder` and `Remove record` (removes only the record, not the tasks). A deleted folder shows "This folder no longer exists" and can still be removed from the board.
-- **My templates**: create/edit (tasks, durations, prerequisite checkboxes, cycle checks), delete, use, copy a built-in; **create from a folder** (only unfinished, not-given-up tasks; durations come from their dates; over 90 days becomes 90 with a note); import JSON by pasting (per-item errors), view JSON to export.
-- **Folder menu "Add from template"**: in a folder's "…"/right-click menu, pick a template, forwards or from a deadline, choose a date, and add it straight into that folder (no folder picker). A read-only folder gets a message and nothing is left behind.
-- The In-progress board, creating from a folder, the folder menu and all 8 templates are included; AI plans are on the roadmap.
-- Fits the current NextTodo release 1.0.822 (plugin API 1.0), permissions `read` + `write`; no network.
+- **In progress**: three metrics (In progress / Completed / Overdue tasks). One card per project: source (`Template · Graduation Thesis` / `My template · …`), applied date and mode, a progress bar, `k / N done`, overdue (at most one overdue task with its due date), "Next critical: title + dates", `Open folder`, `Remove record` (removes only the record, not the tasks). A deleted folder shows "This folder no longer exists" and can still be removed from the board.
+- **My templates**: create / edit (tasks, durations, prerequisite checkboxes, cycle checks), delete, use, copy a built-in; create from a folder (only unfinished, not-given-up tasks; durations come from their dates; over 90 days becomes 90 with a note); import JSON by pasting (per-item errors), view JSON to export.
+- **Folder menu "Add from template"**: in any folder's "…" / right-click menu, pick a template, forwards or from a deadline, choose a date, and add it straight into that folder (no folder picker). A read-only folder gets a message and nothing is left behind.
+- **Fits**: the current NextTodo release 1.0.822 (plugin API 1.0), permissions `read` + `write`, no network.
+
+## Built-in templates
+
+| Template | Category | Tasks | Deps | Critical path (target) |
+| --- | --- | ---: | ---: | ---: |
+| Graduation Thesis | Study | 18 | 22 | 93 days (90) |
+| Job Hunting | Work | 14 | 18 | 63 days (60) |
+| Moving House | Life | 10 | 15 | 16 days (14) |
+| Trip Planning | Life | 12 | 18 | 32 days (30) |
+| Postgraduate Exam Prep | Study | 20 | 22 | 146 days (150) |
+| Wedding Planning | Life | 18 | 22 | 115 days (120) |
+| Fitness & Fat Loss | Life | 13 | 18 | 88 days (90) |
+| Home Renovation | Project | 18 | 22 | 93 days (90) |
+
+Each has 10–20 tasks, 15–40 dependencies, no cycle and at least one non-critical parallel branch; the critical path stays within ±20% of its target (checked by `npm run verify:templates`).
 
 ## Scheduling rules
 
@@ -26,22 +44,21 @@ The screenshots show the Chinese interface; the plugin follows NextTodo's interf
 - Critical path: `L(t) = duration(t) + max(0, max L(prerequisites))`; backtrack from the task with the largest L, taking the prerequisite with the largest L each step. Critical tasks carry the "Critical" badge; `critical path length = total days`. On ties the first in template order is used.
 - From a deadline: `latestStart = target − (total days − 1)`; if `latestStart ≥ today` the plan starts on `latestStart` and finishes exactly on the target; otherwise it starts today, finishes today + total days − 1 and says how many days late it is.
 - Dates use the device's local calendar (`YYYY-MM-DD`, never `toISOString()`). Unticked tasks and the dependencies touching them are removed before scheduling. Applying is refused when nothing is ticked or there is a cycle.
-- Critical paths of the 8 built-ins (target ±20%, checked by `npm run verify:templates`): thesis 93 days (target 90), job 63 (60), moving 16 (14), travel 32 (30), kaoyan 146 (150), wedding 115 (120), fitness 88 (90), renovation 93 (90). Each has 10–20 tasks, 15–40 dependencies, no cycle and at least one non-critical parallel branch.
 
-## How the In-progress board counts
+## How the board counts
 
-- Scope: the project's folder plus every folder below it. Adding, removing or editing tasks, dates and dependencies in those folders updates progress, overdue tasks and the next critical task on the next draw (`nt.on("data")` redraws; the handler writes nothing).
-- Done: `done_at` is set (checked as done or given up); `k / N done` uses all tasks in scope; a project counts as Completed when `N > 0` and all are finished, and its progress bar turns to the success colour at 100%.
+- Scope: the project's folder plus every folder below it; adding, removing or editing tasks, dates and dependencies updates the board on the next draw (`nt.on("data")` redraws; the handler writes nothing).
+- Done: `done_at` is set (checked as done or given up); a project counts as Completed when `N > 0` and all are finished, and its progress bar turns to the success colour at 100%.
 - Overdue: `due.date < today` and not finished (and not given up); a card names at most one, the earliest due.
 - Next critical: no template mapping is stored. The critical-path DP runs over the **open, not-given-up** tasks and the dependencies whose two ends are both in that set (duration = days from the task's own `start` to its `due`; 1 day when either is missing). It takes the longest chain and picks the task on it that starts earliest, showing title and `M/D → M/D`. Hidden when nothing is open.
-- Project records live in `projects`: `{id, name, folderId, templateId, mode, date, createdAt}`. Applying from the Templates tab (new or existing folder) writes one; the folder menu's "Add from template" does not (so one folder never gets two records), but the board counts by folder, so a folder with a record still updates.
+- Project records live in `projects`: `{id, name, folderId, templateId, mode, date, createdAt}`. Applying from the Templates tab writes one; the folder menu's "Add from template" does not (so one folder never gets two records), but the board counts by folder, so a folder with a record still updates.
 - Folder deleted: the card shows "This folder no longer exists", counts as In progress and can be removed; `Remove record` deletes only that `projects` entry, never the tasks.
 
 ## Creating a template from a folder
 
 - Pick a folder (subfolders included); only unfinished, not-given-up tasks are taken; dependencies stay only when both ends are kept.
 - `key` = the original task id; `title` = its title; `note` = its description (≤200 chars); `duration` = `diffDays + 1` when it has both `start` and `due.date`, else 1; clamped to 1–90 days (over 90 becomes 90, a due before the start becomes 1), with a note above the preview.
-- `name` = `{zh: folder name, en: folder name}`, `category = "project"`, `summary` = `From folder “X”, N tasks`, `id = "my-" + nt.id()`, source shown as "From folder"; after saving the page switches to the Templates tab and previews it.
+- `name` = `{zh: folder name, en: folder name}`, `category = "project"`, `summary` = `From folder “X”, N tasks`, `id = "my-" + nt.id()`; after saving the page switches to the Templates tab and previews it.
 - An empty folder / no unfinished tasks / more than 100 tasks: a message explains why and nothing is written. Durations in the new template come from the original tasks' dates; applying the template schedules from those durations and leaves the original tasks untouched.
 
 ## Template JSON
@@ -60,7 +77,7 @@ The screenshots show the Chinese interface; the plugin follows NextTodo's interf
 - `myTemplates` and `projects` are one storage key each: on several devices at once the last write wins (the tasks themselves are safe).
 - The board counts a given-up task as finished (`done_at` is set), following the API's data model; if you would rather leave given-up tasks out of "done", say so.
 - The next critical task uses the tasks' **actual dates** for durations (no 90-day cap): a task whose dates you stretch naturally becomes the critical chain. With a cycle, or when every open task is in a cycle, it falls back to the earliest starting open task.
-- Creating from a folder clamps durations to 1–90 days, but the original tasks' dates and dependencies stay as they are; dependencies dropped because an endpoint is finished do not affect the original folder.
+- Creating from a folder clamps durations to 1–90 days, but the original tasks' dates and dependencies stay as they are.
 - The `forbidden` message for read-only shared folders (page and menu) is reviewed in code; local single-user mode cannot create a read-only shared folder to test against. `nt.apply` is atomic, so a failure leaves nothing behind.
 - The folder menu's "Add from template" needs NextTodo 1.0.822's folder-menu extension point (verified working). A menu apply does not write `projects` (see above).
 - The 100% progress bar uses `--nt-success`; in the current NextTodo theme `--nt-success` is the same blue as the primary colour, not green.
@@ -74,7 +91,7 @@ The screenshots show the Chinese interface; the plugin follows NextTodo's interf
 
 ```sh
 npm install
-npm run test              # node --test: engine + spec fixture + 8 built-in templates + board / from-folder helpers
+npm run test              # engine + spec fixture + 8 built-in templates + board / from-folder helpers
 npm run verify:templates  # prints tasks / deps / cycle / critical days vs target for the 8 templates
 npm run build             # type-check and pack dist/plugin.zip
 npm run check -- --strict
