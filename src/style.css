@@ -751,6 +751,202 @@ input.ed-duration {
   min-height: 44px;
 }
 
+/* ---------------------------------------------------------------- notice (after creating from a folder) */
+
+.notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-container);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-text);
+  overflow-wrap: anywhere;
+}
+
+.notice.warn {
+  color: var(--nt-warn);
+}
+
+/* ---------------------------------------------------------------- in progress (project board) */
+
+.board-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--nt-radius);
+  background: var(--nt-surface-container);
+}
+
+.metric-label {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--nt-text-variant);
+  overflow-wrap: anywhere;
+}
+
+.metric-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--nt-text);
+}
+
+.metric-value.warn {
+  color: var(--nt-warn);
+}
+
+.proj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.proj-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+}
+
+.proj-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+
+.proj-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.proj-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--nt-text);
+  overflow-wrap: anywhere;
+}
+
+.proj-date {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--nt-text-variant);
+  white-space: nowrap;
+}
+
+.proj-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--nt-outline-variant);
+  overflow: hidden;
+}
+
+.proj-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--nt-primary);
+}
+
+.proj-bar.done .proj-fill {
+  background: var(--nt-success);
+}
+
+.proj-body {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+}
+
+.proj-meta {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-text);
+}
+
+.proj-done {
+  white-space: nowrap;
+}
+
+.proj-complete {
+  color: var(--nt-success);
+  font-weight: 600;
+}
+
+.proj-overdue,
+.proj-overdue-item {
+  color: var(--nt-error);
+}
+
+.proj-overdue {
+  overflow-wrap: anywhere;
+}
+
+.proj-next {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  min-width: 0;
+}
+
+.proj-next-title {
+  font-weight: 500;
+}
+
+.proj-next-range {
+  color: var(--nt-text-variant);
+}
+
+.proj-missing {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-error);
+}
+
+.proj-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.proj-actions nt-button {
+  min-height: 44px;
+}
+
 /* Narrow screens: the detail's meta may wrap under the name. */
 .tpl-wrap.narrow .detail-meta {
   white-space: normal;

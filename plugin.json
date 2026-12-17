@@ -11,9 +11,10 @@
     "screenshots/deadline-light-zh.png",
     "screenshots/editor-light-zh.png",
     "screenshots/mine-light-zh.png",
-    "screenshots/graph-light-zh.png"
+    "screenshots/board-light-zh.png"
   ],
   "screens": ["phone", "computer"],
   "permissions": ["read", "write"],
-  "pages": [{ "id": "templates", "title": { "zh": "计划模板", "en": "Templates" }, "icon": "icon.svg", "file": "index.html" }]
+  "pages": [{ "id": "templates", "title": { "zh": "计划模板", "en": "Templates" }, "icon": "icon.svg", "file": "index.html" }],
+  "menus": [{ "id": "from-template", "on": "folder", "title": { "zh": "从模板添加", "en": "Add from template" }, "file": "menu.html" }]
 }

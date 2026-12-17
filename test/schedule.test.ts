@@ -215,11 +215,11 @@ test("empty selection and missing dependency keys are refused", () => {
   }
 });
 
-test("built-in templates: 4 sets, 10–20 tasks, 15–40 dependencies, acyclic, critical path near target", () => {
-  const targets: Record<string, number> = { thesis: 90, job: 60, moving: 14, travel: 30 };
+test("built-in templates: 8 sets, 10–20 tasks, 15–40 dependencies, acyclic, a parallel branch, critical path near target", () => {
+  const targets: Record<string, number> = { thesis: 90, job: 60, moving: 14, travel: 30, kaoyan: 150, wedding: 120, fitness: 90, renovation: 90 };
   assert.deepEqual(
     BUILTIN_TEMPLATES.map((tpl) => tpl.id).sort(),
-    ["job", "moving", "thesis", "travel"],
+    ["fitness", "job", "kaoyan", "moving", "renovation", "thesis", "travel", "wedding"],
   );
   for (const tpl of BUILTIN_TEMPLATES) {
     const tasks = tpl.tasks.map((task) => ({ key: task.key, duration: task.duration }));
@@ -234,6 +234,8 @@ test("built-in templates: 4 sets, 10–20 tasks, 15–40 dependencies, acyclic, 
       result.criticalDays >= target * 0.8 && result.criticalDays <= target * 1.2,
       `${tpl.id} critical path ${result.criticalDays} should be within 20% of ${target}`,
     );
+    // At least one task is off the critical path, so the plan has a parallel branch.
+    assert.ok(result.criticalKeys.length < tpl.tasks.length, `${tpl.id} should have a non-critical branch`);
     const keys = new Set(tpl.tasks.map((task) => task.key));
     assert.equal(keys.size, tpl.tasks.length, `${tpl.id} keys are unique`);
     for (const [before, after] of tpl.deps) {
@@ -242,6 +244,7 @@ test("built-in templates: 4 sets, 10–20 tasks, 15–40 dependencies, acyclic, 
     for (const key of result.criticalKeys) assert.ok(keys.has(key));
     for (const task of tpl.tasks) {
       assert.ok(Number.isInteger(task.duration) && task.duration >= 1 && task.duration <= 90, `${tpl.id}.${task.key} duration`);
+      assert.ok(task.title.trim().length > 0 && task.title.length <= 40, `${tpl.id}.${task.key} title`);
     }
   }
   const counts = Object.fromEntries(BUILTIN_TEMPLATES.map((tpl) => [tpl.id, tpl.tasks.length]));
@@ -249,4 +252,8 @@ test("built-in templates: 4 sets, 10–20 tasks, 15–40 dependencies, acyclic, 
   assert.equal(counts.job, 14);
   assert.equal(counts.moving, 10);
   assert.equal(counts.travel, 12);
+  assert.equal(counts.kaoyan, 20);
+  assert.equal(counts.wedding, 18);
+  assert.equal(counts.fitness, 13);
+  assert.equal(counts.renovation, 18);
 });

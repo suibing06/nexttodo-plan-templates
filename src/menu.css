@@ -1,0 +1,213 @@
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 20px 6px;
+}
+
+.m-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+  overflow-wrap: anywhere;
+}
+
+.m-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-error-container);
+  color: var(--nt-error);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.m-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button.m-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--nt-outline-variant);
+  border-radius: 22px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--nt-text);
+  background: var(--nt-group);
+  cursor: pointer;
+}
+
+button.m-chip.on {
+  border-color: var(--nt-primary);
+  background: var(--nt-primary-container);
+  color: var(--nt-on-primary-container);
+  font-weight: 600;
+}
+
+button.m-chip:focus-visible,
+button.m-date-btn:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
+}
+
+.m-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-chip-tag {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--nt-text-variant);
+  background: var(--nt-surface-container);
+}
+
+button.m-chip.on .m-chip-tag {
+  color: var(--nt-on-primary-container);
+  background: var(--nt-group);
+}
+
+.m-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--nt-text-variant);
+}
+
+.m-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+  overflow-wrap: anywhere;
+}
+
+.m-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+button.m-date-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-small);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nt-text);
+  background: var(--nt-group);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.m-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-container);
+}
+
+.m-box-line {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--nt-text);
+  overflow-wrap: anywhere;
+}
+
+.m-box-sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+  overflow-wrap: anywhere;
+}
+
+.m-box.error {
+  border: 1px solid var(--nt-error);
+}
+
+.m-box.error .m-box-line {
+  color: var(--nt-error);
+  font-weight: 500;
+}
+
+.m-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--nt-text-variant);
+  cursor: pointer;
+}
+
+.m-tasks {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2px;
+}
+
+.m-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.m-task + .m-task {
+  border-top: 1px solid var(--nt-outline-variant);
+}
+
+.m-task-title {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--nt-text);
+  overflow-wrap: anywhere;
+}
+
+.m-task-right {
+  flex: none;
+  padding-top: 1px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--nt-text-variant);
+  white-space: nowrap;
+}
+
+.m-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--nt-text-variant);
+}
+
+.m-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+nt-button.m-apply {
+  min-height: 44px;
+}

@@ -1,6 +1,6 @@
 // The template data model, validation, and the plugin's own storage (myTemplates, projects).
 import type { Json } from "@nexttodo/plugin";
-import { topoSort } from "./schedule";
+import { topoSort } from "./schedule.ts";
 
 export type Category = "study" | "work" | "life" | "project";
 export type Localized = { zh: string; en: string };

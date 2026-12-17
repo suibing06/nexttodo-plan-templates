@@ -6,7 +6,8 @@
     "dev": "nexttodo-plugin dev",
     "build": "tsc && nexttodo-plugin build",
     "check": "nexttodo-plugin check",
-    "test": "node --test test/schedule.test.ts"
+    "test": "node --test test/schedule.test.ts test/batch2.test.ts",
+    "verify:templates": "node scripts/verify-templates.ts"
   },
   "devDependencies": {
     "@nexttodo/plugin": "^1.2.2",

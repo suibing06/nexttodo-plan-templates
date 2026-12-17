@@ -1,8 +1,10 @@
 // The plan templates page: pick a template (built-in or your own), preview it forwards or from a deadline,
 // tick tasks on and off, edit templates, and apply one as a folder of scheduled, linked tasks.
 import "./style.css";
-import type { Folder, PluginOp } from "@nexttodo/plugin";
+import type { Data, Folder, PluginOp } from "@nexttodo/plugin";
+import { boardStats, subtreeIds, type BoardStats } from "./board";
 import { BUILTIN_TEMPLATES } from "./data/templates";
+import { templateFromFolder } from "./folder-template";
 import {
   CATEGORIES,
   MAX_DURATION,
@@ -13,6 +15,7 @@ import {
   MIN_DURATION,
   type Category,
   type Origin,
+  type Project,
   type Template,
   type TemplateTask,
   exportTemplate,
@@ -77,6 +80,9 @@ let importIssues: string[] = [];
 let jsonShown: { id: string; text: string; file: string } | null = null;
 let tabsLang = "";
 let renderSeq = 0;
+let notice: string | null = null;
+let noticeWarn = false;
+let creatingFromFolder = false;
 
 // ---------------------------------------------------------------- small helpers
 
@@ -119,6 +125,8 @@ function selectTemplate(id: string): void {
   pickedFolderId = null;
   folderTouched = false;
   folderName = "";
+  notice = null;
+  noticeWarn = false;
 }
 
 /** All tasks ticked; if the selected template is gone, fall back to the first built-in one. */
@@ -205,14 +213,18 @@ async function render(): Promise<void> {
   const t = say();
   document.documentElement.lang = nt.context.language;
   mainEl.dataset.layout = nt.context.layout;
+  const narrow = nt.context.layout === "narrow";
   subtitleEl.textContent = t.subtitle;
-  aiEl.textContent = t.aiNote;
+  aiEl.textContent = narrow ? t.aiNoteShort : t.aiNote;
+  if (narrow) aiEl.title = t.aiNoteTitle;
+  else aiEl.removeAttribute("title");
   drawTabs(t);
   tabsEl.value = tab;
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
 
+  let data: Data | null = null;
   try {
-    const data = await nt.data();
+    data = await nt.data();
     dataFolders = data.folders ?? [];
   } catch {
     dataFolders = [];
@@ -222,6 +234,12 @@ async function render(): Promise<void> {
     latest = await readMyTemplates();
   } catch {
     latest = myTemplates;
+  }
+  let projects: Project[] = [];
+  try {
+    projects = await readProjects();
+  } catch {
+    projects = [];
   }
   if (seq !== renderSeq) return;
   myTemplates = latest;
@@ -233,7 +251,7 @@ async function render(): Promise<void> {
     if (seq !== renderSeq) return;
     viewEl.append(content);
   } else if (tab === "active") {
-    viewEl.append(activeView(t));
+    viewEl.append(boardView(t, data, projects));
   } else if (editor) {
     renderEditor(viewEl, t);
   } else {
@@ -242,16 +260,230 @@ async function render(): Promise<void> {
   if (focused) viewEl.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus();
 }
 
-function activeView(t: Text): HTMLElement {
+function emptyState(title: string, sub: string): HTMLElement {
   const box = el("div", "empty-wrap");
   const empty = document.createElement("nt-empty");
   empty.setAttribute("icon", "target");
-  const sub = el("span");
-  sub.slot = "sub";
-  sub.textContent = t.boardSoonSub;
-  empty.append(t.boardSoon, sub);
+  const subEl = el("span");
+  subEl.slot = "sub";
+  subEl.textContent = sub;
+  empty.append(title, subEl);
   box.append(empty);
   return box;
+}
+
+// ---------------------------------------------------------------- in progress (project board)
+
+type ProjectRow = { project: Project; folder: Folder | null; stats: BoardStats | null; pct: number; completed: boolean; source: string };
+
+function templateSourceLabel(templateId: string, t: Text): string {
+  const builtin = BUILTIN_TEMPLATES.find((template) => template.id === templateId);
+  if (builtin) return `${t.sourceTemplate} · ${localized(builtin.name)}`;
+  const mine = myTemplates.find((template) => template.id === templateId);
+  if (mine) return `${t.sourceMine} · ${localized(mine.name)}`;
+  if (templateId.startsWith("ai-")) return t.sourceAi;
+  return t.sourceTemplate;
+}
+
+function metricCard(label: string, value: string, warn: boolean): HTMLElement {
+  const card = el("div", "metric");
+  card.append(el("span", "metric-label", label));
+  card.append(el("span", `metric-value${warn ? " warn" : ""}`, value));
+  return card;
+}
+
+/**
+ * The In-progress tab: count finished and overdue tasks per project from nt.data() (the folder and every
+ * folder below it), plus the next critical task recalculated from the unfinished tasks and dependencies.
+ * Nothing here is written; the only stored thing is the project record itself.
+ */
+function boardView(t: Text, data: Data | null, projects: Project[]): HTMLElement {
+  const root = el("div", "board-view");
+  const today = todayLocal();
+  const folders = data?.folders ?? [];
+  const allTasks = data?.tasks ?? [];
+  const allDeps = data?.dependencies ?? [];
+  const rows: ProjectRow[] = projects.map((project) => {
+    const folder = folders.find((entry) => entry.id === project.folderId) ?? null;
+    const source = templateSourceLabel(project.templateId, t);
+    if (!folder) return { project, folder: null, stats: null, pct: 0, completed: false, source };
+    const scope = subtreeIds(folders, project.folderId);
+    const tasks = allTasks.filter((task) => task.folder_id !== null && scope.has(task.folder_id)).sort((a, b) => a.number - b.number);
+    const ids = new Set(tasks.map((task) => task.id));
+    const deps = allDeps.filter((dep) => ids.has(dep.before) && ids.has(dep.after)).map((dep) => ({ before: dep.before, after: dep.after }));
+    const stats = boardStats(
+      tasks.map((task) => ({
+        id: task.id,
+        number: task.number,
+        folder_id: task.folder_id,
+        title: task.title,
+        description: task.description,
+        done_at: task.done_at,
+        dropped: task.dropped,
+        start: task.start,
+        due: task.due?.date ?? null,
+      })),
+      deps,
+      today,
+    );
+    const completed = stats.total > 0 && stats.done === stats.total;
+    const pct = stats.total > 0 ? (completed ? 100 : Math.round((stats.done / stats.total) * 100)) : 0;
+    return { project, folder, stats, pct, completed, source };
+  });
+
+  const activeCount = rows.filter((row) => row.folder === null || !row.completed).length;
+  const doneCount = rows.filter((row) => row.folder !== null && row.completed).length;
+  const overdueCount = rows.reduce((sum, row) => sum + (row.stats?.overdueCount ?? 0), 0);
+  const metrics = el("div", "metrics");
+  metrics.append(metricCard(t.boardActive, String(activeCount), false), metricCard(t.boardDone, String(doneCount), false), metricCard(t.boardOverdue, String(overdueCount), overdueCount > 0));
+  root.append(metrics);
+
+  if (!rows.length) {
+    root.append(emptyState(t.boardEmpty, t.boardEmptySub));
+    return root;
+  }
+  const list = el("div", "proj-list");
+  for (const row of rows) list.append(projectCard(row, t));
+  root.append(list);
+  root.append(el("p", "hint", t.boardHintDone));
+  root.append(el("p", "hint", t.boardHintRemove));
+  return root;
+}
+
+function projectCard(row: ProjectRow, t: Text): HTMLElement {
+  const card = el("article", "proj-card");
+  const head = el("div", "proj-head");
+  const titleBox = el("div", "proj-title");
+  titleBox.append(el("span", "proj-name", row.folder ? row.folder.name : row.project.name));
+  titleBox.append(el("span", "tag", row.source));
+  head.append(titleBox, el("span", "proj-date", t.projectDate(row.project.date, row.project.mode === "start" ? t.modeStart : t.modeDeadline)));
+  card.append(head);
+
+  const remove = ntButton(t.removeRecord, "text", "small-btn");
+  remove.addEventListener("click", () => void removeRecord(row.project, row.folder?.name ?? row.project.name, t));
+
+  const stats = row.stats;
+  if (!row.folder || !stats) {
+    const body = el("div", "proj-body");
+    const actions = el("div", "proj-actions");
+    actions.append(remove);
+    body.append(el("p", "proj-missing", t.folderMissing), actions);
+    card.append(body);
+    return card;
+  }
+
+  const bar = el("div", `proj-bar${row.completed ? " done" : ""}`);
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  bar.setAttribute("aria-valuenow", String(row.pct));
+  bar.setAttribute("aria-label", t.progressLabel(row.pct));
+  const fill = el("div", "proj-fill");
+  fill.style.width = `${row.pct}%`;
+  bar.append(fill);
+  card.append(bar);
+
+  const body = el("div", "proj-body");
+  const meta = el("div", "proj-meta");
+  meta.append(el("span", "proj-done", t.doneCount(stats.done, stats.total)));
+  if (row.completed) meta.append(el("span", "proj-complete", t.completePct));
+  if (stats.overdueCount > 0) {
+    const overdue = el("span", "proj-overdue");
+    overdue.append(el("span", "proj-overdue-count", t.overdueMeta(stats.overdueCount)));
+    if (stats.overdueSample) overdue.append(el("span", "proj-overdue-item", t.overdueSample(stats.overdueSample.title, md(stats.overdueSample.due))));
+    meta.append(overdue);
+  }
+  if (stats.next) {
+    const next = el("span", "proj-next");
+    next.append(el("span", "proj-next-title", t.nextCritical(stats.next.title)));
+    const range = t.nextRange(stats.next.start ? md(stats.next.start) : null, stats.next.due ? md(stats.next.due) : null);
+    if (range) next.append(el("span", "proj-next-range", range));
+    meta.append(next);
+  }
+  const actions = el("div", "proj-actions");
+  const open = ntButton(t.openFolder, undefined, "small-btn");
+  open.addEventListener("click", () => void nt.ui.open(row.project.folderId));
+  actions.append(remove, open);
+  body.append(meta, actions);
+  card.append(body);
+  return card;
+}
+
+async function removeRecord(project: Project, name: string, t: Text): Promise<void> {
+  if (!(await nt.ui.confirm(t.removeAsk(name)))) return;
+  try {
+    const latest = await readProjects();
+    await writeProjects(latest.filter((entry) => entry.id !== project.id));
+  } catch (error) {
+    void nt.ui.toast(errorText(error, t));
+    return;
+  }
+  void nt.ui.toast(t.removed);
+  void render();
+}
+
+/** Pick a folder and turn its unfinished tasks (subfolders included) into a template, then preview it. */
+async function createFromFolder(t: Text): Promise<void> {
+  if (creatingFromFolder) return;
+  creatingFromFolder = true;
+  try {
+    const folderId = await nt.ui.pickFolder();
+    if (!folderId) return;
+    const data = await nt.data().catch(() => null);
+    if (!data) {
+      void nt.ui.toast(t.genericError);
+      return;
+    }
+    const folder = data.folders.find((entry) => entry.id === folderId);
+    if (!folder) {
+      void nt.ui.toast(t.folderTemplateMissing);
+      return;
+    }
+    const build = templateFromFolder({
+      folderId,
+      folders: data.folders,
+      tasks: data.tasks.map((task) => ({
+        id: task.id,
+        number: task.number,
+        folder_id: task.folder_id,
+        title: task.title,
+        description: task.description,
+        done_at: task.done_at,
+        dropped: task.dropped,
+        start: task.start,
+        due: task.due?.date ?? null,
+      })),
+      deps: data.dependencies.map((dep) => ({ before: dep.before, after: dep.after })),
+      id: `my-${nt.id()}`,
+      folderName: folder.name,
+    });
+    if (!build.ok) {
+      void nt.ui.toast(build.error === "empty" ? t.folderTemplateEmpty : build.error === "tooMany" ? t.folderTemplateTooMany : t.folderTemplateMissing);
+      return;
+    }
+    try {
+      await saveMyTemplate(build.template);
+    } catch (error) {
+      void nt.ui.toast(t.folderTemplateFailed(errorText(error, t)));
+      return;
+    }
+    myTemplates = await readMyTemplates();
+    const warnings: string[] = [];
+    if (build.clampedOver > 0) warnings.push(t.folderTemplateClampedOver(build.clampedOver));
+    if (build.clampedUnder > 0) warnings.push(t.folderTemplateClampedUnder(build.clampedUnder));
+    tab = "templates";
+    filter = "all";
+    editor = null;
+    importOpen = false;
+    jsonShown = null;
+    selectTemplate(build.template.id);
+    notice = warnings.length ? warnings.join(" ") : null;
+    noticeWarn = warnings.length > 0;
+    void nt.ui.toast(t.folderTemplateCreated(folder.name));
+    void render();
+  } finally {
+    creatingFromFolder = false;
+  }
 }
 
 // ---------------------------------------------------------------- templates tab
@@ -326,6 +558,7 @@ async function renderTemplates(t: Text): Promise<HTMLElement> {
     filters.append(chip);
   }
   root.append(filters);
+  if (notice) root.append(el("p", `notice${noticeWarn ? " warn" : ""}`, notice));
 
   const visible = all.filter((template) => filter === "all" || template.category === filter);
   const selected = visible.find((template) => template.id === selectedId) ?? null;
@@ -653,6 +886,9 @@ function renderMine(view: HTMLElement, t: Text): void {
   const top = el("div", "mine-top");
   const newBtn = ntButton(t.newTemplate, "tonal", "small-btn");
   newBtn.addEventListener("click", () => openEditor("new"));
+  const fromBtn = ntButton(t.fromFolder, "text", "small-btn");
+  fromBtn.title = t.fromFolderHint;
+  fromBtn.addEventListener("click", () => void createFromFolder(t));
   const importBtn = ntButton(importOpen ? t.cancel : t.importTemplate, "text", "small-btn");
   importBtn.addEventListener("click", () => {
     importOpen = !importOpen;
@@ -660,7 +896,7 @@ function renderMine(view: HTMLElement, t: Text): void {
     if (!importOpen) importText = "";
     void render();
   });
-  top.append(newBtn, importBtn);
+  top.append(newBtn, fromBtn, importBtn);
   view.append(top);
 
   if (importOpen) view.append(importPanel(t));
@@ -1179,6 +1415,8 @@ function renderEditor(view: HTMLElement, t: Text): void {
 
 tabsEl.addEventListener("change", () => {
   tab = tabsEl.value as Tab;
+  notice = null;
+  noticeWarn = false;
   void render();
 });
 
