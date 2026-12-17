@@ -2,7 +2,15 @@
 
 [简体中文](README.md)
 
-Apply a "tasks + durations + dependencies" template to any project: it works out each task's start and due dates, the total duration and the critical path, forwards or from a deadline, lets you tick tasks on and off with a live recalculation, then tracks progress, overdue tasks and the next critical task on a board. You can also turn a folder into a template, or add a template from a folder's menu. 8 built-in templates; create, edit, copy and import your own.
+Apply a "tasks + durations + dependencies" template to a project of your own or your team's: it works out each task's start and due dates, the total duration and the critical path, forwards or from a deadline, lets you tick tasks on and off with a live recalculation, then tracks progress, overdue tasks and the next critical task on a board. You can also turn a folder into a template, or add a template from a folder's menu. 8 built-in templates; create, edit, copy and import your own.
+
+![Template library and scheduling preview](screenshots/01-templates.jpg)
+![My templates and the template editor](screenshots/02-my-templates.jpg)
+![In-progress project board](screenshots/03-dashboard.jpg)
+![Scheduling backwards from a deadline](screenshots/04-backward.jpg)
+![The dependency graph of an applied plan](screenshots/05-deps.jpg)
+
+The screenshots show the Chinese interface; the plugin follows NextTodo's interface language.
 
 - **Templates** tab: 8 built-in templates (Graduation Thesis, Job Hunting, Moving House, Trip Planning, Postgraduate Exam Prep, Wedding Planning, Fitness & Fat Loss, Home Renovation) plus your own, filterable by Study / Work / Life / Project. The preview has forwards/from-deadline scheduling, a start date or target deadline, a summary bar (tasks · total days · start → end), the critical path, each task's dates and a "Critical" badge. Unticking a row recalculates at once.
 - **Apply**: one commit creates the folder, all tasks (`start` + `due`) and the dependencies, undoable in one step. A duplicate root folder name gets a number ("Graduation Thesis 2", …); you can rename it or pick an existing folder instead. A read-only folder gets a friendly message and leaves nothing behind.

@@ -7,11 +7,11 @@
   "categories": ["tool", "view"],
   "icon": "icon.svg",
   "screenshots": [
-    "screenshots/templates-light-zh.png",
-    "screenshots/deadline-light-zh.png",
-    "screenshots/editor-light-zh.png",
-    "screenshots/mine-light-zh.png",
-    "screenshots/board-light-zh.png"
+    "screenshots/01-templates.jpg",
+    "screenshots/02-my-templates.jpg",
+    "screenshots/03-dashboard.jpg",
+    "screenshots/04-backward.jpg",
+    "screenshots/05-deps.jpg"
   ],
   "screens": ["phone", "computer"],
   "permissions": ["read", "write"],
