@@ -6,11 +6,12 @@
     "dev": "nexttodo-plugin dev",
     "build": "tsc && nexttodo-plugin build",
     "check": "nexttodo-plugin check",
-    "test": "node --test test/schedule.test.ts test/batch2.test.ts",
+    "test": "node --test test/schedule.test.ts test/batch2.test.ts test/ai.test.ts",
+    "smoke": "node test/dom-smoke.mjs",
     "verify:templates": "node scripts/verify-templates.ts"
   },
   "devDependencies": {
-    "@nexttodo/plugin": "^1.2.2",
+    "@nexttodo/plugin": "^1.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.3.5"
   }

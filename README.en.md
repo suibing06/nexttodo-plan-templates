@@ -20,8 +20,9 @@ The screenshots show the Chinese interface; the plugin follows NextTodo's interf
 - **Apply**: one commit creates the folder, all tasks (`start` + `due`) and the dependencies, undoable in one step. A duplicate root folder name gets a number ("Graduation Thesis 2", …); you can rename it or pick an existing folder instead. A read-only folder gets a friendly message and leaves nothing behind.
 - **In progress**: three metrics (In progress / Completed / Overdue tasks). One card per project: source (`Template · Graduation Thesis` / `My template · …`), applied date and mode, a progress bar, `k / N done`, overdue (at most one overdue task with its due date), "Next critical: title + dates", `Open folder`, `Remove record` (removes only the record, not the tasks). A deleted folder shows "This folder no longer exists" and can still be removed from the board.
 - **My templates**: create / edit (tasks, durations, prerequisite checkboxes, cycle checks), delete, use, copy a built-in; create from a folder (only unfinished, not-given-up tasks; durations come from their dates; over 90 days becomes 90 with a note); import JSON by pasting (per-item errors), view JSON to export.
+- **AI plans**: at the top of the Templates tab, tap "AI plan" and describe your goal in one sentence (optionally a target duration or finish date). This calls the model configured in **Settings → AI** to build a linked template. The draft is previewed first, can be ticked and scheduled forwards or backwards, and is only applied after you confirm; it can also be saved to My templates. With no model configured it points you to Settings; the button is disabled while generating; quotas are ≤60 per hour and ≤300 per day per plugin. Drafts are sent to your configured AI service and may be billed by that provider (needs plugin API 1.3).
 - **Folder menu "Add from template"**: in any folder's "…" / right-click menu, pick a template, forwards or from a deadline, choose a date, and add it straight into that folder (no folder picker). A read-only folder gets a message and nothing is left behind.
-- **Fits**: the current NextTodo release 1.0.822 (plugin API 1.0), permissions `read` + `write`, no network.
+- **Fits**: needs a NextTodo with plugin API 1.3 (1.1.1010 or later) for AI plans; permissions `read` + `write` + `ai`, no network. AI drafts are sent to the AI service you configured.
 
 ## Built-in templates
 
@@ -68,7 +69,7 @@ Each has 10–20 tasks, 15–40 dependencies, no cycle and at least one non-crit
 ## Data and permissions
 
 - Your templates live in `nt.storage` under `myTemplates`; project records under `projects`. Tasks, folders and dependencies are NextTodo's own data, written in one apply and undoable in one step; the board only reads that data to calculate.
-- Only `read` + `write` are asked for. Tasks go into ordinary folders you can still edit. The menu dialog closes with `nt.ui.close()` (API 1.0 takes no result argument).
+- Permissions are `read` + `write` + `ai`. Tasks go into ordinary folders you can still edit. The menu dialog closes with `nt.ui.close()`. The `ai` permission powers AI plans: your one-sentence goal is sent to the AI service configured in Settings and may be billed by that provider; no call is made unless you use that feature.
 - Built-in templates are bundled in `src/data/templates.ts`, not in storage.
 
 ## Known limits
@@ -85,7 +86,8 @@ Each has 10–20 tasks, 15–40 dependencies, no cycle and at least one non-crit
 
 ## Roadmap
 
-- **v1.1**: once NextTodo offers the plugin API 1.2 interface, add "AI plan": one sentence → `nt.ai.complete({ json: true })` → `{"name","category","summary","tasks":[{"key","title","duration"}],"deps"}` → the same validation and cycle check as import → preview → apply / save to My templates (`id = "ai-" + nt.id()`). The line at the top of the page will then read "AI plans (one sentence to a template) · needs a NextTodo with the API 1.2 plugin interface; not supported in this version", with a short version on narrow screens; quotas (≤60 per hour and ≤300 per day per plugin) and a disabled button while generating come with it.
+- **v1.1 (done)**: AI plans — one sentence → `nt.ai.complete({ json: true })` → `{"name","category","summary","tasks":[{"key","title","duration"}],"deps"}` → the same validation and cycle check as import (one automatic retry on failure) → preview → apply / save to My templates (`id = "ai-" + nt.id()`). Needs a NextTodo with plugin API 1.3 and an AI model configured.
+- Next: optionally add reminders to critical tasks when applying; mark key nodes on the calendar.
 
 ## Development
 

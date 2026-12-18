@@ -2,6 +2,7 @@
 // tick tasks on and off, edit templates, and apply one as a folder of scheduled, linked tasks.
 import "./style.css";
 import type { Data, Folder, PluginOp } from "@nexttodo/plugin";
+import { generatePlanLive, type PlanRequest } from "./ai";
 import { boardStats, subtreeIds, type BoardStats } from "./board";
 import { BUILTIN_TEMPLATES } from "./data/templates";
 import { templateFromFolder } from "./folder-template";
@@ -84,6 +85,19 @@ let notice: string | null = null;
 let noticeWarn = false;
 let creatingFromFolder = false;
 
+// AI-custom plans: capability is probed at runtime so an older client that loaded the page anyway
+// (e.g. a synced plugin not yet loadsable) never crashes on a missing nt.ai.
+let aiAvailable: boolean | null = null;
+let aiModel: string | null = null;
+let aiOpen = false;
+let aiPrompt = "";
+let aiDays = "";
+let aiDeadline = "";
+let aiBusy = false;
+let aiIssues: string[] = [];
+let aiError: string | null = null;
+let aiUnsaved: Template | null = null;
+
 // ---------------------------------------------------------------- small helpers
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] {
@@ -106,7 +120,10 @@ function localized(text: { zh: string; en: string }, lang: "zh" | "en" = nt.cont
 }
 
 function allTemplates(): Template[] {
-  return [...BUILTIN_TEMPLATES, ...myTemplates];
+  // An unsaved AI draft must stay selectable: it lives only in memory until the user saves it.
+  const unsaved = aiUnsaved;
+  const draft = unsaved && !myTemplates.some((entry) => entry.id === unsaved.id) ? [unsaved] : [];
+  return [...BUILTIN_TEMPLATES, ...myTemplates, ...draft];
 }
 
 function findTemplate(id: string | null): Template | undefined {
@@ -215,9 +232,38 @@ async function render(): Promise<void> {
   mainEl.dataset.layout = nt.context.layout;
   const narrow = nt.context.layout === "narrow";
   subtitleEl.textContent = t.subtitle;
-  aiEl.textContent = narrow ? t.aiNoteShort : t.aiNote;
-  if (narrow) aiEl.title = t.aiNoteTitle;
-  else aiEl.removeAttribute("title");
+  // Probe nt.ai once: this client may be too old to expose the interface even if the page was loaded.
+  if (aiAvailable === null) {
+    const probe = (nt as unknown as { ai?: { available?: () => Promise<unknown> } }).ai;
+    aiAvailable = typeof probe?.available === "function";
+  }
+  if (aiAvailable && aiModel === null) {
+    try {
+      const info = await (nt as unknown as { ai: { available: () => Promise<{ model: string } | null> } }).ai.available();
+      aiModel = info?.model ?? null;
+    } catch {
+      aiModel = null;
+    }
+  }
+  const canUseAi = aiAvailable && aiModel !== null;
+  aiEl.removeAttribute("title");
+  aiEl.replaceChildren();
+  if (canUseAi) {
+    const toggle = ntButton(aiOpen ? t.aiClose : t.aiOpen, "text", "ai-entry");
+    toggle.dataset.key = "ai-toggle";
+    toggle.addEventListener("click", () => {
+      aiOpen = !aiOpen;
+      if (aiOpen) {
+        aiError = null;
+        aiIssues = [];
+      }
+      void render();
+    });
+    aiEl.append(toggle, el("span", "ai-status", t.aiStatusModel(aiModel!)));
+  } else {
+    aiEl.textContent = narrow ? t.aiNoteShort : t.aiNote;
+    aiEl.title = t.aiNoteTitle;
+  }
   drawTabs(t);
   tabsEl.value = tab;
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
@@ -486,6 +532,139 @@ async function createFromFolder(t: Text): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------- AI-custom plans
+
+/** The AI panel: one sentence in, a validated template out, then the normal preview takes over. */
+function aiPanel(t: Text): HTMLElement {
+  const panel = el("div", "panel ai-panel");
+  panel.append(el("h3", "panel-title", t.aiOpen));
+
+  // Create the button first so input handlers can keep its disabled state in sync.
+  const generate = ntButton(aiBusy ? t.aiGenerating : t.aiGenerate, undefined, "small-btn");
+  generate.dataset.key = "ai-generate";
+  const syncGenerate = () => generate.toggleAttribute("disabled", aiBusy || !aiPrompt.trim());
+  generate.addEventListener("click", () => void runGenerate(t));
+
+  const goal = el("textarea", "ai-goal");
+  goal.rows = 3;
+  goal.maxLength = 500;
+  goal.value = aiPrompt;
+  goal.placeholder = t.aiGoalPlaceholder;
+  goal.setAttribute("aria-label", t.aiGoalLabel);
+  goal.dataset.key = "ai-goal";
+  goal.addEventListener("input", () => {
+    aiPrompt = goal.value;
+    syncGenerate();
+  });
+  const goalLabel = el("label", "ed-field");
+  goalLabel.append(el("span", "ed-label", t.aiGoalLabel), goal);
+  panel.append(goalLabel);
+
+  const row = el("div", "ed-two");
+  const days = el("input");
+  days.type = "number";
+  days.min = "1";
+  days.max = "365";
+  days.inputMode = "numeric";
+  days.value = aiDays;
+  days.placeholder = t.aiDaysPlaceholder;
+  days.setAttribute("aria-label", t.aiDaysLabel);
+  days.addEventListener("input", () => {
+    aiDays = days.value;
+  });
+  const daysLabel = el("label", "ed-field");
+  daysLabel.append(el("span", "ed-label", t.aiDaysLabel), days);
+
+  const deadline = el("input");
+  deadline.type = "date";
+  deadline.value = aiDeadline;
+  deadline.setAttribute("aria-label", t.aiDeadlineLabel);
+  deadline.addEventListener("input", () => {
+    aiDeadline = deadline.value;
+  });
+  const deadlineLabel = el("label", "ed-field");
+  deadlineLabel.append(el("span", "ed-label", t.aiDeadlineLabel), deadline);
+  row.append(daysLabel, deadlineLabel);
+  panel.append(row);
+
+  panel.append(el("p", "hint", t.aiHint));
+
+  if (aiError) panel.append(el("p", "error-text", aiError));
+  if (aiIssues.length) {
+    panel.append(el("p", "error-text", t.aiIssues));
+    const list = el("ul", "err-list");
+    for (const message of aiIssues) list.append(el("li", "", message));
+    panel.append(list);
+    panel.append(el("p", "hint", t.aiRetryHint));
+  }
+
+  syncGenerate();
+  const actions = el("div", "panel-actions");
+  actions.append(generate);
+  panel.append(actions);
+  return panel;
+}
+
+async function runGenerate(t: Text): Promise<void> {
+  if (aiBusy || !aiPrompt.trim()) return;
+  const req: PlanRequest = { goal: aiPrompt.trim() };
+  const days = Number(aiDays);
+  if (aiDays.trim() && Number.isFinite(days) && days >= 1 && days <= 365) req.days = Math.round(days);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(aiDeadline)) req.deadline = aiDeadline;
+  aiBusy = true;
+  aiIssues = [];
+  aiError = null;
+  void render();
+
+  const labels = {
+    tooFast: t.aiTooFast,
+    forbidden: t.aiForbidden,
+    unsupported: t.aiUnsupported,
+    failed: t.aiFailed,
+    invalid: t.aiInvalid,
+    noModel: t.aiNoModel,
+  };
+  const result = await generatePlanLive(req, labels, (issue) => issueText(issue, t));
+  aiBusy = false;
+
+  if (!result.ok) {
+    if (result.kind === "noModel" || result.kind === "forbidden") aiModel = null;
+    if (result.issues) aiIssues = result.issues;
+    aiError = result.message;
+    aiOpen = true; // keep the panel open so the user can read the error and retry
+    void nt.ui.toast(result.message);
+    void render();
+    return;
+  }
+
+  aiModel = result.model;
+  aiUnsaved = result.template;
+  aiOpen = false;
+  aiIssues = [];
+  aiError = null;
+  tab = "templates";
+  filter = "all";
+  selectTemplate(result.template.id);
+  void nt.ui.toast(t.aiCreated(result.model));
+  void render();
+}
+
+/** Persist an AI draft into My templates; from then on it behaves like any other saved template. */
+async function saveAiTemplate(t: Text): Promise<void> {
+  if (!aiUnsaved) return;
+  const template = aiUnsaved;
+  try {
+    await saveMyTemplate(template);
+  } catch (error) {
+    void nt.ui.toast(t.folderTemplateFailed(errorText(error, t)));
+    return;
+  }
+  myTemplates = await readMyTemplates();
+  aiUnsaved = null;
+  void nt.ui.toast(t.aiSavedMine);
+  void render();
+}
+
 // ---------------------------------------------------------------- templates tab
 
 function templateCard(template: Template, t: Text, narrow: boolean): HTMLElement {
@@ -559,6 +738,7 @@ async function renderTemplates(t: Text): Promise<HTMLElement> {
   }
   root.append(filters);
   if (notice) root.append(el("p", `notice${noticeWarn ? " warn" : ""}`, notice));
+  if (aiAvailable && aiOpen) root.append(aiPanel(t));
 
   const visible = all.filter((template) => filter === "all" || template.category === filter);
   const selected = visible.find((template) => template.id === selectedId) ?? null;
@@ -595,6 +775,9 @@ async function templateDetail(template: Template, t: Text): Promise<HTMLElement>
   const titleBox = el("div", "detail-title");
   titleBox.append(el("h2", "detail-name", localized(template.name)));
   titleBox.append(el("span", "tag", t.categories[template.category]));
+  if (aiUnsaved !== null && template.id === aiUnsaved.id && !myTemplates.some((entry) => entry.id === template.id)) {
+    titleBox.append(el("span", "tag tag-ai", t.aiUnsavedBadge));
+  }
   head.append(titleBox);
   head.append(el("span", "detail-meta", sched.ok ? t.detailMeta(sched.items.length, sched.criticalDays) : t.detailMetaNoDays(keys.size)));
   box.append(head);
@@ -751,9 +934,15 @@ async function templateDetail(template: Template, t: Text): Promise<HTMLElement>
   }
   box.append(hint);
 
-  // Built-in copy / my-template edit, and the hint about what the dates mean.
+  // Built-in copy / my-template edit / AI draft save, and the hint about what the dates mean.
   const actions = el("div", "detail-actions");
-  if (template.origin) {
+  const isAiDraft = aiUnsaved !== null && template.id === aiUnsaved.id && !myTemplates.some((entry) => entry.id === template.id);
+  if (isAiDraft) {
+    const save = ntButton(t.aiSaveMine, "tonal", "small-btn");
+    save.dataset.key = "ai-save-mine";
+    save.addEventListener("click", () => void saveAiTemplate(t));
+    actions.append(save);
+  } else if (template.origin) {
     const edit = ntButton(t.editTemplate, "text", "small-btn");
     edit.addEventListener("click", () => openEditor("edit", template));
     actions.append(edit);
